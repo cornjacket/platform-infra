@@ -1,20 +1,25 @@
 variable "environment" {
-  description = "The target environment name (e.g., dev, staging, prod)"
+  description = "Environment name: dev, staging, or prod"
   type        = string
+
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.environment)
+    error_message = "Environment must be dev, staging, or prod."
+  }
 }
 
 variable "vpc_cidr" {
-  description = "The primary CIDR block for the VPC"
+  description = "VPC CIDR block (e.g., 10.0.0.0/16)"
   type        = string
 }
 
 variable "azs" {
-  description = "List of availability zones"
+  description = "Availability zones to use"
   type        = list(string)
 }
 
 variable "enable_nat_gateway" {
-  description = "Controls NAT Gateway creation"
+  description = "Enable NAT gateway"
   type        = bool
   default     = false
 }
