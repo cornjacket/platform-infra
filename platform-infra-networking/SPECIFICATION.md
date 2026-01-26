@@ -96,13 +96,52 @@ The agent MUST use these exact definitions for the local module to ensure compat
 * **Metadata Export:** Inside `modules/platform-vpc/ssm.tf`, create `aws_ssm_parameter` resources to store the `vpc_id` and `private_subnets` (as a StringList) at the path: `/${var.environment}/networking/`.
 * **State Management:**
     * **Mechanism:** Use S3 Backend with **S3 Native Locking** (`use_lockfile = true`).
-    * **Configuration:** Use **Partial Configuration**. The `provider.tf` must have an empty `backend "s3" {}` block. 
-    * **Metadata:** Environment metadata (bucket, key, region) must reside in `{env}/{env}.tfbackend`.
-* **Provider Config:** Use `default_tags` in the AWS provider to globally apply:
-    * `Project: cornjacket-platform`
-    * `ManagedBy: Terraform`
-    * `Owner: platform-team`
-    * `Env: ${var.environment}`
+    * **Configuration:** Use **Partial Configuration**. The `provider.tf` must have an empty `backend "s3" {}` block.
+    * **Metadata:** The `{env}/{env}.tfbackend` file MUST contain:
+        ```hcl
+        bucket       = "cornjacket-terraform-state"
+        key          = "platform-infra-networking/{env}/terraform.tfstate"
+        region       = "us-east-1"
+        use_lockfile = true
+        ```
+        **Note:** `use_lockfile = true` is REQUIRED for S3 native locking.
+* **Provider Config:** Use `default_tags` in the AWS provider. The tag keys MUST be exactly:
+    | Tag Key     | Tag Value              |
+    |-------------|------------------------|
+    | `Project`   | `cornjacket-platform`  |
+    | `ManagedBy` | `Terraform`            |
+    | `Owner`     | `platform-team`        |
+    | `Env`       | `dev` (or environment) |
+
+    **Important:** The environment tag key is `Env`, NOT `Environment`.
+* **Provider.tf Structure:** The `{env}/provider.tf` file MUST include:
+    ```hcl
+    terraform {
+      required_version = ">= 1.10.0"
+
+      backend "s3" {}
+
+      required_providers {
+        aws = {
+          source  = "hashicorp/aws"
+          version = ">= 5.0"
+        }
+      }
+    }
+
+    provider "aws" {
+      region = "us-east-1"
+
+      default_tags {
+        tags = {
+          Project   = "cornjacket-platform"
+          ManagedBy = "Terraform"
+          Owner     = "platform-team"
+          Env       = "dev"  # Use literal environment name
+        }
+      }
+    }
+    ```
 * **Authentication:** Do **not** hardcode an AWS profile. The system must rely on the `AWS_PROFILE` environment variable set in the shell.
 
 ## 6. Execution Todo List (Step-by-Step)
@@ -115,9 +154,23 @@ The agent MUST use these exact definitions for the local module to ensure compat
 
 ### Phase 2: Environment Configuration (Dev)
 - [ ] Create `dev/` directory.
-- [ ] Create `dev/main.tf` that sources the local module.
-- [ ] Create `dev/provider.tf` with the agnostic backend and provider blocks.
-- [ ] Create `dev/dev.tfbackend` specifying the S3 bucket `cornjacket-terraform-state` and unique key.
+- [ ] Create `dev/main.tf` that sources the local module:
+    ```hcl
+    module "platform_vpc" {
+      source = "../modules/platform-vpc"
+
+      environment        = "dev"
+      vpc_cidr           = "10.0.0.0/16"
+      azs                = ["us-east-1a", "us-east-1b"]
+      enable_nat_gateway = false
+    }
+    ```
+- [ ] Create `dev/provider.tf` with:
+    - [ ] `terraform` block containing `required_version = ">= 1.10.0"`
+    - [ ] `terraform` block containing `required_providers` for AWS
+    - [ ] Empty `backend "s3" {}` for partial configuration
+    - [ ] `provider "aws"` with `default_tags` (keys: Project, ManagedBy, Owner, Env)
+- [ ] Create `dev/dev.tfbackend` with bucket, key, region, and `use_lockfile = true`.
 
 ### Phase 3: Validation & Deployment
 - [ ] Verify Terraform version is >= 1.10.0.
