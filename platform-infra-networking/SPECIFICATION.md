@@ -30,7 +30,21 @@ This interface is closed. Do not add additional inputs.
 - 2 private subnets + 2 public subnets
 - Private subnets tagged `Tier = "Private"`
 - Public subnets tagged `Tier = "Public"`
-- Use gap-based CIDR allocation leaving room for future tiers (database, cache)
+
+### CIDR Allocation
+Use gap-based allocation that reserves space for future subnet tiers:
+
+```
+With a /16 VPC, allocate subnets in blocks with gaps between them:
+
+Block 0-1:   Private subnets (current)
+Block 2-3:   Reserved for database tier
+Block 4-5:   Reserved for cache tier
+Block 6+:    Reserved for future growth
+Block 100+:  Public subnets (current)
+```
+
+Use `cidrsubnet()` with offsets that leave room for growth. Do not pack subnets consecutively (e.g., indices 0,1,2,3). Leave gaps.
 
 ### NAT Gateway Strategy
 Derived from `environment` variable, not exposed as separate inputs:
@@ -46,6 +60,8 @@ Publish to AWS SSM Parameter Store:
 - `/{environment}/networking/vpc_id` (String)
 - `/{environment}/networking/private_subnets` (StringList)
 
+Create these as separate `aws_ssm_parameter` resources in a dedicated `ssm.tf` file.
+
 ### Naming
 VPC name: `platform-networking-{environment}`
 
@@ -53,24 +69,34 @@ VPC name: `platform-networking-{environment}`
 
 ```
 platform-infra-networking/
-├── modules/platform-vpc/    # Reusable module
-└── dev/                     # Environment instance (staging/prod follow same pattern)
+├── modules/platform-vpc/
+│   ├── main.tf          # VPC module wrapper
+│   ├── variables.tf     # Input variables
+│   ├── outputs.tf       # Output values
+│   └── ssm.tf           # SSM parameter resources
+└── dev/
+    ├── main.tf          # Module instantiation only
+    ├── provider.tf      # Terraform + provider blocks
+    └── dev.tfbackend    # Backend config values
 ```
 
 ## Platform Standards
 
-All infrastructure must follow cornjacket platform standards:
+**You MUST follow all standards in PLATFORM-STANDARDS.md.** Key requirements:
 
-- **Terraform:** Version >= 1.10.0
-- **State:** S3 backend with native locking, partial configuration via .tfbackend files
-- **State Bucket:** `cornjacket-terraform-state` in us-east-1
-- **Module Versions:** Exact pins only (no ~> constraints)
-- **Provider Versions:** Pin with required_providers block
-- **Authentication:** Via AWS_PROFILE environment variable (no hardcoded profiles)
-- **Default Tags:** Project=cornjacket-platform, ManagedBy=Terraform, Owner=platform-team, Env={environment}
+| Requirement | Details |
+|-------------|---------|
+| Terraform version | `required_version = ">= 1.10.0"` in terraform block |
+| Provider version | Declare in `required_providers` block |
+| Module versions | Exact pins only (e.g., `"5.5.2"`, never `"~> 5.0"`) |
+| Backend | Partial configuration: empty `backend "s3" {}` + separate .tfbackend file |
+| State locking | `use_lockfile = true` in .tfbackend file |
+| Tags | Via provider `default_tags` block, NOT module tags argument |
+| Tag keys | Project, ManagedBy, Owner, Env (not "Environment") |
 
 ## Deliverables
 
-1. Local module at `modules/platform-vpc/` wrapping the official terraform-aws-modules/vpc/aws module
-2. Dev environment configuration at `dev/` that instantiates the module
+1. Local module at `modules/platform-vpc/` wrapping terraform-aws-modules/vpc/aws
+2. Dev environment at `dev/` with separate main.tf, provider.tf, and dev.tfbackend files
 3. Module instance must be named `platform_vpc`
+4. SSM parameters in dedicated ssm.tf file

@@ -4,12 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Terraform infrastructure repository for the cornjacket platform, currently implementing multi-environment VPC/networking infrastructure.
+Terraform infrastructure for the cornjacket platform. Multi-environment AWS VPC networking setup.
 
 ## Commands
 
 ```bash
-# Initialize Terraform (run from environment directory, e.g., dev/)
+# Initialize terraform (from environment directory, e.g., platform-infra-networking/dev/)
 terraform init -backend-config=dev.tfbackend
 
 # Plan changes
@@ -18,8 +18,8 @@ terraform plan
 # Apply changes
 terraform apply
 
-# Format check
-terraform fmt -check -recursive
+# Format terraform files
+terraform fmt -recursive
 
 # Validate configuration
 terraform validate
@@ -27,35 +27,49 @@ terraform validate
 
 ## Architecture
 
-The repository follows a module-per-environment pattern:
-- Reusable modules live in `modules/` subdirectories
-- Environment instances (dev, staging, prod) each have their own directory that instantiates modules
-- State is stored in S3 (`cornjacket-terraform-state`) with native locking via `use_lockfile = true`
+- `platform-infra-networking/` - VPC infrastructure module and environments
+  - `modules/platform-vpc/` - Reusable VPC module wrapping terraform-aws-modules/vpc/aws
+  - `dev/`, `staging/`, `prod/` - Environment-specific configurations
 
 ## Critical Standards (from PLATFORM-STANDARDS.md)
 
 These are non-negotiable requirements:
 
-- **Terraform >= 1.10.0** (required for S3 native state locking)
-- **Module versions: exact pins only** (`version = "5.5.2"`, never `~> 5.0`)
-- **Provider versions:** Always declare in `required_providers` block
-- **Backend:** Partial configuration pattern (empty backend block + `.tfbackend` file)
-- **Authentication:** Use `AWS_PROFILE` env var, never hardcode
-- **Tag key is `Env`**, not `Environment`
-- **Naming:** Describe purpose, avoid type suffixes like `-vpc`, `-sg`
+### Terraform Configuration
+- `required_version = ">= 1.10.0"` (required for S3 native state locking)
+- Module versions: exact pins only (`"5.5.2"`, never `"~> 5.0"`)
 
-## Required Tags (via provider default_tags)
+### State Management
+Use partial configuration pattern:
+1. `provider.tf`: empty `backend "s3" {}`
+2. `{env}.tfbackend`: actual values including `use_lockfile = true`
+3. Initialize with `-backend-config={env}.tfbackend`
 
-| Key | Value |
-|-----|-------|
-| `Project` | `cornjacket-platform` |
-| `ManagedBy` | `Terraform` |
-| `Owner` | `platform-team` |
-| `Env` | environment name |
+### File Structure (per environment)
+```
+{env}/
+├── main.tf        # Module instantiation only
+├── provider.tf    # Terraform block + provider block
+└── {env}.tfbackend
+```
 
-## Current Work: platform-infra-networking
+### Tagging
+Apply via provider `default_tags` block only, never module `tags` arguments:
+```hcl
+provider "aws" {
+  default_tags {
+    tags = {
+      Project   = "cornjacket-platform"
+      ManagedBy = "Terraform"
+      Owner     = "platform-team"
+      Env       = "dev"  # Note: "Env", not "Environment"
+    }
+  }
+}
+```
 
-See `platform-infra-networking/SPECIFICATION.md` for the detailed spec. Key points:
-- Module interface is closed (exactly 4 inputs, 4 outputs)
-- NAT gateway behavior is derived from environment name, not a direct input
-- Metadata exported to SSM Parameter Store at `/{environment}/networking/*`
+### Authentication
+Use `AWS_PROFILE` environment variable. Never hardcode profiles or credentials.
+
+### Naming
+Resource names describe purpose, not type. Avoid suffixes like `-vpc`, `-sg`, `-subnet`.
