@@ -1,4 +1,4 @@
-bucket       = "cornjacket-terraform-state"
+bucket       = "cornjacket-tf-state-dev"
 key          = "platform-infra-networking/dev/terraform.tfstate"
-region       = "us-east-1"
+region       = "us-east-2"
 use_lockfile = true

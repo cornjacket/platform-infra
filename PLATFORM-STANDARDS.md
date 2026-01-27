@@ -39,9 +39,9 @@ State configuration MUST use partial configuration:
 
 2. **{env}.tfbackend** contains the actual values:
    ```
-   bucket       = "cornjacket-terraform-state"
+   bucket       = "cornjacket-tf-state-dev"
    key          = "platform-infra-networking/dev/terraform.tfstate"
-   region       = "us-east-1"
+   region       = "us-east-2"
    use_lockfile = true
    ```
 
@@ -50,8 +50,8 @@ State configuration MUST use partial configuration:
 Do NOT hardcode bucket, key, or region in the backend block. Do NOT omit use_lockfile.
 
 ### State Bucket
-- Bucket: `cornjacket-terraform-state`
-- Region: `us-east-1`
+- Bucket: `cornjacket-tf-state-{env}`
+- Region: `us-east-2`
 
 ## Tagging
 
@@ -59,7 +59,7 @@ Tags MUST be applied via provider `default_tags`, not as module-level tags:
 
 ```
 provider "aws" {
-  region = "us-east-1"
+  region = "us-east-2"
 
   default_tags {
     tags = {
