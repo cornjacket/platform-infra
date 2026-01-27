@@ -66,7 +66,7 @@ provider "aws" {
       Project   = "cornjacket-platform"
       ManagedBy = "Terraform"
       Owner     = "platform-team"
-      Env       = "dev"
+      Env       = local.environment
     }
   }
 }
@@ -74,7 +74,7 @@ provider "aws" {
 
 Do NOT put these tags in module `tags` arguments. Use provider default_tags only.
 
-Note: The key is `Env`, not `Environment`.
+Note: The key is `Env`, not `Environment`. The value MUST reference `local.environment` from the `{env}.locals.tf` file.
 
 ## File Structure
 
@@ -83,10 +83,30 @@ Environment directories MUST contain separate files:
 dev/
 ├── main.tf        # Module instantiation only
 ├── provider.tf    # Terraform block + provider block
+├── dev.locals.tf  # Environment name definition
 └── dev.tfbackend  # Backend configuration values
 ```
 
 Do NOT combine provider configuration into main.tf.
+
+## Environment Configuration
+
+### Single Source of Truth Pattern
+Each environment folder MUST define the environment name in a dedicated locals file named `{env}.locals.tf`:
+
+```
+locals {
+  environment = "dev"
+}
+```
+
+Reference `local.environment` in main.tf and provider.tf instead of hardcoding the environment value.
+
+### Why This Pattern
+- **Reduces duplication**: 4 manual edits → 3 when creating new environments (tfbackend values cannot use Terraform variables)
+- **Naming convention**: `{env}.locals.tf` parallels `{env}.tfbackend`, making environment-specific files obvious
+- **Copy-paste safety**: A file named `dev.locals.tf` in a staging folder is an obvious mistake
+- **Semantically correct**: Uses locals (intrinsic values) rather than tfvars (external input)
 
 ## Authentication
 

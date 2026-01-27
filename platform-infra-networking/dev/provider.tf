@@ -19,7 +19,7 @@ provider "aws" {
       Project   = "cornjacket-platform"
       ManagedBy = "Terraform"
       Owner     = "platform-team"
-      Env       = "dev"
+      Env       = local.environment
     }
   }
 }
