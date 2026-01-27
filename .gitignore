@@ -1,12 +1,34 @@
-# Terraform
-.terraform/
+# --- Terraform Logic ---
+**/.terraform/*
 *.tfstate
 *.tfstate.*
-crash.log
-crash.*.log
+*.tfplan
+*.tfvars
+*.tfvars.json
+*.auto.tfvars
+.terraform.tfstate.lock.info
+
+# --- Overrides ---
 override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
+
+# --- CLI & Logs ---
 .terraformrc
 terraform.rc
+crash.log
+crash.*.log
+
+# --- IDE & System ---
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.bak
+
+# --- Secrets/Environment ---
+.env
+.env.*
+*.pem
+*.key
