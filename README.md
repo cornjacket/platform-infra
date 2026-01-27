@@ -9,4 +9,4 @@ Infrastructure-as-code for the Cornjacket platform, organized by domain.
 
 ## Documentation
 - [Platform Standards](./PLATFORM-STANDARDS.md) - Naming conventions and configuration standards
-- Each domain contains its own `specification.md` and `README.md`
+- Each domain contains its own `SPECIFICATION.md` and `README.md`
