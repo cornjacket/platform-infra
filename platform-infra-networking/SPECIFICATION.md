@@ -4,14 +4,13 @@ Multi-environment VPC infrastructure for the cornjacket platform.
 
 ## Module Interface
 
-### Inputs (exactly 4)
+### Inputs (exactly 3)
 
 | Variable | Type | Required | Description |
 |----------|------|----------|-------------|
 | `environment` | string | yes | Environment name: dev, staging, or prod |
 | `vpc_cidr` | string | yes | VPC CIDR block (e.g., 10.0.0.0/16) |
 | `azs` | list(string) | yes | Availability zones to use |
-| `enable_nat_gateway` | bool | no | Enable NAT gateway (default: false) |
 
 This interface is closed. Do not add additional inputs.
 
@@ -75,9 +74,10 @@ platform-infra-networking/
 │   ├── outputs.tf       # Output values
 │   └── ssm.tf           # SSM parameter resources
 └── dev/
-    ├── main.tf          # Module instantiation only
-    ├── provider.tf      # Terraform + provider blocks
-    └── dev.tfbackend    # Backend config values
+    ├── main.tf          # Module instantiation, uses local.environment
+    ├── provider.tf      # Terraform + provider blocks, uses local.environment in tags
+    ├── dev.locals.tf    # Single source of truth for environment name
+    └── dev.tfbackend    # Backend config values (must still hardcode env in bucket/key)
 ```
 
 ## Platform Standards
@@ -97,6 +97,7 @@ platform-infra-networking/
 ## Deliverables
 
 1. Local module at `modules/platform-vpc/` wrapping terraform-aws-modules/vpc/aws
-2. Dev environment at `dev/` with separate main.tf, provider.tf, and dev.tfbackend files
+2. Dev environment at `dev/` with separate main.tf, provider.tf, dev.locals.tf, and dev.tfbackend files
 3. Module instance must be named `platform_vpc`
 4. SSM parameters in dedicated ssm.tf file
+5. Environment name defined in `dev.locals.tf` and referenced via `local.environment`
